@@ -124,6 +124,25 @@
     table.stack-m td { border: none; padding: .3rem .6rem; }
     table.stack-m td::before { content: attr(data-label); display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
   }
+
+  .steps-num { padding-left: 1.25rem; }
+  kbd { font: 600 .85em/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #efe9df; border: 1px solid #d6cabb; border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+  .later { font-size: .8rem; color: var(--muted); font-weight: 400; }
+  .promptwrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: .75rem 0; background: #fff; }
+  .promptbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .6rem .8rem; background: var(--soft); border-bottom: 1px solid var(--border); }
+  .promptbar .lbl { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  button.copybtn { appearance: none; border: none; cursor: pointer; background: var(--good); color: #fff; font: 700 1rem/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: .75rem 1.2rem; min-height: 44px; min-width: 140px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  button.copybtn:hover { background: #255a27; }
+  button.copybtn:focus-visible { outline: 3px solid #9cc7dd; outline-offset: 2px; }
+  button.copybtn.done { background: var(--accent-dark); }
+  .copystatus { font-size: .9rem; color: var(--good); font-weight: 600; min-height: 1.2em; }
+  pre.prompt { background: #fff; color: var(--text); border-radius: 0; padding: 1rem; font-size: .9rem; overflow-x: hidden; }
+  pre.prompt code { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  @media (max-width: 600px) {
+    table.guest td:first-child { font-weight: 700; color: var(--head); }
+    .promptbar { flex-direction: column; align-items: stretch; }
+    button.copybtn { width: 100%; }
+  }
   @media print {
     body { background: #fff; }
     section { box-shadow: none; break-inside: avoid; }
@@ -270,6 +289,91 @@
   </ul>
 </section>
 
+<section id="day1">
+  <h2>6. Day-1 Setup Blueprint</h2>
+  <p class="later">For the Dell OptiPlex 7060 Micro (16GB / 250GB), purchased Dec 19, 2026.</p>
+
+  <h3>Physical / One-Time Prep (monitor + keyboard connected once)</h3>
+  <ol>
+    <li><strong>BIOS settings</strong> (press <kbd>F2</kbd> at boot):
+      <ul>
+        <li><strong>Virtualization:</strong> enable <strong>Intel VT-x</strong> and <strong>VT-d</strong>.</li>
+        <li><strong>Power Management &rarr; AC Recovery:</strong> set to <strong>Power On</strong> (auto-boots headless after power outages).</li>
+        <li><strong>Secure Boot:</strong> <strong>Off</strong>.</li>
+      </ul>
+    </li>
+    <li><strong>Router:</strong> create a <strong>static DHCP reservation</strong> for the OptiPlex's Ethernet MAC address so its LAN IP never changes.</li>
+    <li><strong>Install Proxmox VE:</strong>
+      <ul>
+        <li>Flash the official <a href="https://www.proxmox.com/en/downloads" target="_blank" rel="noopener">Proxmox VE ISO</a> to a USB drive (Rufus or BalenaEtcher), boot from USB, and install bare-metal onto the 250GB SSD (wiping Windows 11).</li>
+        <li>Once it boots and displays <code>https://&lt;ip&gt;:8006</code>, unplug the monitor and keyboard. The box is headless from here on out.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <h3>Target VM &amp; Container Layout</h3>
+  <div class="tablewrap">
+  <table class="stack-m guest">
+    <thead><tr><th>Guest</th><th>Resources</th><th>Role</th><th>Auto-Start</th></tr></thead>
+    <tbody>
+      <tr>
+        <td data-label="Guest"><strong>VM 100: Home Assistant OS</strong></td>
+        <td data-label="Resources"><code>2 vCPU / 4GB RAM / 32GB disk</code></td>
+        <td data-label="Role">Core HA + ESPHome + Mosquitto/Zigbee2MQTT add-ons (<code>community-scripts</code> <code>vm/haos-vm.sh</code>)</td>
+        <td data-label="Auto-Start"><strong>Yes (Order 1)</strong></td>
+      </tr>
+      <tr>
+        <td data-label="Guest"><strong>LXC 101: Docker Host</strong></td>
+        <td data-label="Resources"><code>2 vCPU / 2GB RAM / 32GB disk</code></td>
+        <td data-label="Role">Self-hosted <code>photo-frame-dashboard</code> kitchen calendar + <code>cloudflared</code> (Cloudflare Tunnel) or Tailscale + optional AdGuard/Pi-hole</td>
+        <td data-label="Auto-Start"><strong>Yes (Order 2)</strong></td>
+      </tr>
+      <tr>
+        <td data-label="Guest"><strong>VM/LXC 102: Game Server</strong> <span class="later">(later)</span></td>
+        <td data-label="Resources"><code>4 vCPU / 6&ndash;8GB RAM / 50GB disk</code></td>
+        <td data-label="Role">Dedicated game server host (Valheim, Factorio, Terraria, Minecraft)</td>
+        <td data-label="Auto-Start"><strong>No</strong> (spin up on demand)</td>
+      </tr>
+      <tr>
+        <td data-label="Guest"><strong>Future 2.5" SATA SSD: Home NAS</strong></td>
+        <td data-label="Resources">Add <strong>2TB&ndash;4TB 2.5" SATA SSD</strong></td>
+        <td data-label="Role">Keep 250GB SSD for Proxmox + VMs; pass added 2.5" SSD to lightweight OpenMediaVault VM or Samba LXC</td>
+        <td data-label="Auto-Start"><strong>Yes (Order 3)</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Day-1 Reliability Habits</h3>
+  <ul>
+    <li><strong>Snapshots before changes:</strong> take a Proxmox snapshot of VM 100 before major Home Assistant or add-on upgrades.</li>
+    <li><strong>Off-box backups:</strong> configure Proxmox scheduled backups to a small USB drive or LAN SMB share so nothing depends solely on the single 250GB SSD.</li>
+  </ul>
+</section>
+
+<section id="prompt">
+  <h2>7. Ready-to-Paste Grok Bot Setup Prompt</h2>
+  <p>Once Proxmox VE is installed on the OptiPlex and reachable on your LAN, paste this prompt to Grok Bot. Replace <code>&lt;INSERT_OPTIPLEX_IP&gt;</code> with the OptiPlex's LAN IP first.</p>
+  <div class="promptwrap">
+    <div class="promptbar">
+      <span class="lbl">Setup prompt</span>
+      <button type="button" class="copybtn" id="copybtn" aria-describedby="copystatus">Copy prompt</button>
+    </div>
+    <pre class="prompt"><code id="prompttext">I just installed Proxmox VE on my refurbished Dell OptiPlex 7060 Micro (Intel Core i5-8500T 6-core, 16GB RAM, 250GB SSD) at LAN IP &lt;INSERT_OPTIPLEX_IP&gt;.
+
+Help me finish setting it up as my headless Home Assistant + homelab server. Walk me through any one-time SSH key/access step needed from my PC, then automate as much as possible step by step (asking before any destructive action):
+
+1. Run the community-scripts Proxmox VE Post-Install setup (disable enterprise repo nag, enable free no-subscription repo, update packages).
+2. Provision VM 100 (Home Assistant OS) using community-scripts/ProxmoxVE (`vm/haos-vm.sh`) with 2 vCPU, 4GB RAM, 32GB disk, and set Start at Boot = Yes (Startup Order 1). Verify HAOS boots and give me its LAN URL (`http://&lt;haos-ip&gt;:8123`).
+3. Provision LXC 101 as a lightweight Debian/Ubuntu Docker host (2 vCPU, 2GB RAM, 32GB disk, Start at Boot = Yes, Startup Order 2) with Docker + Docker Compose ready for self-hosting my `photo-frame-dashboard` kitchen calendar and a Cloudflare Tunnel (`cloudflared`) or Tailscale.
+4. Set up a clean Proxmox snapshot of VM 100 as my baseline, and help me configure a weekly Proxmox backup job to an external USB drive or LAN share.
+5. Leave room on the 250GB SSD and RAM for a future on-demand Game Server VM/LXC (4 vCPU, 6–8GB RAM) and a future 2TB–4TB 2.5" SATA SSD Home NAS—don't provision those yet.
+
+Keep Home Assistant completely isolated so future tinkering in Docker or game servers never takes HA down. Let me know the first thing you need from me to connect.</code></pre>
+  </div>
+  <div class="copystatus" id="copystatus" role="status" aria-live="polite"></div>
+</section>
+
 <section id="links">
   <h2>Shopping &amp; Reference Links</h2>
   <ul>
@@ -284,6 +388,44 @@
 </section>
 
 </main>
-<footer>Prices as checked Dec 19, 2026, before tax and shipping unless noted. Nothing has been purchased.</footer>
+<footer>Prices as checked Dec 19, 2026, before tax and shipping unless noted.</footer>
+<script>
+(function(){
+  var btn = document.getElementById('copybtn');
+  var status = document.getElementById('copystatus');
+  var src = document.getElementById('prompttext');
+  var timer = null;
+  function feedback(ok){
+    btn.textContent = ok ? 'Copied!' : 'Copy failed';
+    btn.classList.toggle('done', ok);
+    status.textContent = ok ? 'Prompt copied to clipboard.' : 'Could not copy automatically. Select the prompt text and copy it manually.';
+    clearTimeout(timer);
+    timer = setTimeout(function(){ btn.textContent = 'Copy prompt'; btn.classList.remove('done'); status.textContent = ''; }, 2000);
+  }
+  function fallback(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    var sel = window.getSelection();
+    var saved = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    if (saved && sel) { sel.removeAllRanges(); sel.addRange(saved); }
+    return ok;
+  }
+  btn.addEventListener('click', function(){
+    var text = src.textContent;
+    if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ feedback(true); }, function(){ feedback(fallback(text)); });
+    } else {
+      feedback(fallback(text));
+    }
+  });
+})();
+</script>
 </body>
 </html>
